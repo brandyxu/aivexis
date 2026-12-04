@@ -88,7 +88,16 @@ input[readonly] { background: var(--inset); color: var(--muted); }
 
 /* 登录与首登页在空间充足时居中；auto 外边距在内容溢出时归零，以免屏幕顶部的内容被截断。 */
 .login-main, .center-stage { display: flex; flex-direction: column; block-size: 100%; padding: clamp(20px, 5vh, 48px) clamp(20px, 5vw, 52px); }
-.login-content { flex: none; width: min(100%, 380px); margin: auto; }
+/* 动效与滚动区并列叠放：滚动表单时背景不移动，且输入、点击和键盘焦点始终在前景。 */
+.login-stage { position: relative; isolation: isolate; block-size: 100%; background: var(--paper); }
+.login-stage:focus-within { --login-motion-state: paused; }
+.login-main { position: relative; z-index: 1; }
+.login-content { position: relative; isolation: isolate; flex: none; width: min(100%, 380px); margin: auto; }
+/* 白色留白随内容高度变化，覆盖品牌、表单和提示；软边消除可见卡片边界。 */
+.login-content::before {
+  content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background: var(--paper); box-shadow: 0 0 44px 34px var(--paper);
+}
 .login-heading { display: grid; justify-items: center; gap: clamp(20px, 4vh, 30px); margin-block-end: clamp(24px, 5vh, 36px); text-align: center; }
 .login-brand { font-size: 1.375rem; }
 .login-heading h1 { font-size: clamp(1.875rem, 5vw, 2.25rem); }
