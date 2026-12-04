@@ -155,7 +155,12 @@ input[readonly] { background: var(--inset); color: var(--muted); }
 .sidebar-account .icon-button { flex: 0 0 44px; }
 .console-main { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; min-width: 0; }
 .console-scroll { overflow-x: hidden; }
-.console-content { display: grid; gap: 20px; align-content: start; max-width: 1210px; margin: 0 auto; padding: clamp(22px, 5vw, 60px) clamp(16px, 4vw, 56px); }
+/* 主内容铺满导航之外的可用空间，只保留随屏宽变化的页边距；列数由扣除边距后的实际宽度决定。 */
+.console-content {
+  container: console-content / inline-size;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start;
+  padding: clamp(22px, 5vw, 60px) clamp(16px, 3vw, 48px);
+}
 .console-content > * { min-width: 0; }
 .page-heading { display: flex; align-items: end; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
 .page-heading > div { min-width: 0; }
@@ -188,7 +193,8 @@ input[readonly] { background: var(--inset); color: var(--muted); }
 .system-rows dd { margin: 0; font-weight: 650; }
 .section-note { color: var(--muted); font-size: .875rem; line-height: 1.55; }
 .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.settings-grid .stack-form { max-width: 29rem; }
+/* 卡片随页面伸展，设置表单可适度加宽，但不让输入框在超宽屏上过长。 */
+.settings-grid .stack-form { max-inline-size: 36rem; }
 .settings-grid section > .section-note { margin: -5px 0 15px; }
 .settings-wide { grid-column: 1 / -1; }
 .settings-wide .panel-heading { margin-bottom: 0; flex-wrap: wrap; }
@@ -248,9 +254,20 @@ input[readonly] { background: var(--inset); color: var(--muted); }
 .modal > .feedback { margin-bottom: 14px; }
 .temporary-password { display: block; padding: 12px; background: var(--accent-soft); color: var(--accent-hover); border-radius: var(--control-radius); overflow-wrap: anywhere; }
 
+/* 同一个视口宽度下，侧栏和页边距会占空间；以内容容器为准，避免把卡片硬挤成多列。 */
+@container console-content (width < 680px) {
+  .detail-grid, .settings-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container console-content (width < 480px) {
+  .stats-grid--admin { grid-template-columns: minmax(0, 1fr); }
+  .stat { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 11px 15px; }
+  .stat + .stat { border-inline-start: 0; border-top: 1px solid var(--line); }
+  .stat dd { font-size: 1.5rem; }
+  .activity li { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 930px) {
   .console { grid-template-columns: 180px minmax(0, 1fr); }
-  .detail-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
   .console { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
@@ -266,14 +283,8 @@ input[readonly] { background: var(--inset); color: var(--muted); }
   .sidebar nav a { justify-content: center; flex: 1 0 auto; padding-inline: 8px; gap: 6px; }
   .sidebar nav a[aria-current='page']::before { inset: auto auto 0; width: 14px; height: 3px; }
   .sidebar nav svg { width: 16px; height: 16px; }
-  .settings-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 500px) {
-  .stats-grid--admin { grid-template-columns: minmax(0, 1fr); }
-  .stat { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 11px 15px; }
-  .stat + .stat { border-inline-start: 0; border-top: 1px solid var(--line); }
-  .stat dd { font-size: 1.5rem; }
-  .activity li { grid-template-columns: minmax(0, 1fr); }
   .search-box { flex: 1 1 168px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
