@@ -467,3 +467,280 @@ async fn rejects_repeated_login() {
         429
     );
 }
+
+async fn department_flow(url: &str) {
+    let app = App::connect(url, None, Options::default()).await.unwrap();
+    app.bootstrap(Some(ADMIN), Some(INITIAL)).await.unwrap();
+    let router = app.router();
+    let admin = login(&router, ADMIN, INITIAL).await;
+    let admin_session = admin.cookie.as_deref().unwrap().split(';').next().unwrap();
+    assert_eq!(
+        call(
+            &router,
+            "GET",
+            "/api/departments",
+            Some(admin_session),
+            None,
+            true
+        )
+        .await
+        .status,
+        403
+    );
+    assert_eq!(
+        call(
+            &router,
+            "POST",
+            "/api/me/password",
+            Some(admin_session),
+            Some(json!({"current_password": INITIAL, "new_password": CHANGED})),
+            true
+        )
+        .await
+        .status,
+        204
+    );
+    let admin = login(&router, ADMIN, CHANGED).await;
+    let admin_session = admin.cookie.as_deref().unwrap().split(';').next().unwrap();
+    let admin_call =
+        |method, path, body| call(&router, method, path, Some(admin_session), body, true);
+    let member = admin_call(
+        "POST",
+        "/api/users",
+        Some(json!({"email": MEMBER, "name": "组织测试成员", "role": "member"})),
+    )
+    .await;
+    assert_eq!(member.status, 201);
+    let member_id = member.data["user"]["id"].as_str().unwrap();
+    let temporary = member.data["temporary_password"].as_str().unwrap();
+    let member = login(&router, MEMBER, temporary).await;
+    let member_cookie = member.cookie.as_deref().unwrap().split(';').next().unwrap();
+    assert_eq!(
+        call(
+            &router,
+            "POST",
+            "/api/me/password",
+            Some(member_cookie),
+            Some(
+                json!({"current_password": temporary, "new_password": "A-member-rotated-password!"})
+            ),
+            true
+        )
+        .await
+        .status,
+        204
+    );
+    let member = login(&router, MEMBER, "A-member-rotated-password!").await;
+    let member_cookie = member.cookie.as_deref().unwrap().split(';').next().unwrap();
+    let base = "/api/departments";
+    let members = "/api/departments/members";
+    assert_eq!(
+        call(&router, "GET", base, None, None, true).await.status,
+        401
+    );
+    assert_eq!(
+        call(&router, "GET", members, Some(member_cookie), None, true)
+            .await
+            .status,
+        403
+    );
+    assert_eq!(
+        call(
+            &router,
+            "POST",
+            base,
+            Some(member_cookie),
+            Some(json!({"name":"未经授权"})),
+            true
+        )
+        .await
+        .status,
+        403
+    );
+
+    let create = async |name: &str, parent_id: Option<&str>| {
+        let response = admin_call(
+            "POST",
+            base,
+            Some(json!({"name": name, "parent_id": parent_id})),
+        )
+        .await;
+        assert_eq!(response.status, 201, "{:?}", response.data);
+        response.data["id"].as_str().unwrap().to_owned()
+    };
+    let platform = create("平台部", None).await;
+    let infra = create("基础设施", Some(&platform)).await;
+    let product = create("产品部", None).await;
+    create("基础设施", Some(&product)).await;
+    assert_eq!(
+        admin_call("POST", base, Some(json!({"name":" 平台部 "})))
+            .await
+            .status,
+        409
+    );
+    assert_eq!(
+        admin_call(
+            "POST",
+            base,
+            Some(json!({"name":"部门", "parent_id":"missing"}))
+        )
+        .await
+        .status,
+        404
+    );
+    let tree = admin_call("GET", base, None).await.data;
+    assert!(
+        tree.as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["id"] == infra && x["parent_id"] == platform)
+    );
+
+    let find_member = |data: Value| {
+        data["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["id"] == member_id)
+    };
+    let platform_members = format!("{members}?department_id={platform}");
+    let infra_members = format!("{members}?department_id={infra}");
+    let platform_member = format!("{base}/{platform}/members/{member_id}");
+    let infra_member = format!("{base}/{infra}/members/{member_id}");
+    assert!(find_member(admin_call("GET", members, None).await.data));
+    for _ in 0..2 {
+        assert_eq!(admin_call("PUT", &platform_member, None).await.status, 204);
+    }
+    // 父部门的直属成员与子部门同级；不能把下级成员递归计入父级名单。
+    assert!(find_member(
+        admin_call("GET", &platform_members, None).await.data
+    ));
+    assert!(!find_member(
+        admin_call("GET", &infra_members, None).await.data
+    ));
+    assert!(!find_member(admin_call("GET", members, None).await.data));
+    assert_eq!(admin_call("PUT", &infra_member, None).await.status, 204);
+    assert!(find_member(
+        admin_call("GET", &platform_members, None).await.data
+    ));
+    assert!(find_member(
+        admin_call("GET", &infra_members, None).await.data
+    ));
+
+    let platform_path = format!("{base}/{platform}");
+    let infra_path = format!("{base}/{infra}");
+    assert_eq!(admin_call("DELETE", &platform_path, None).await.status, 409);
+    assert_eq!(admin_call("DELETE", &infra_path, None).await.status, 409);
+    assert_eq!(
+        admin_call(
+            "PUT",
+            &platform_path,
+            Some(json!({"name":"平台部", "parent_id":platform}))
+        )
+        .await
+        .status,
+        409
+    );
+    let original_child = create("子团队", Some(&infra)).await;
+    assert_eq!(
+        admin_call(
+            "PUT",
+            &infra_path,
+            Some(json!({"name":"技术运营", "parent_id":product}))
+        )
+        .await
+        .status,
+        200
+    );
+    // 整支移动后保留部门 ID、原有后代和成员关系；只移除一个归属时用户不回到根目录。
+    assert!(
+        admin_call("GET", base, None)
+            .await
+            .data
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["id"] == original_child && x["parent_id"] == infra)
+    );
+    assert_eq!(
+        admin_call("DELETE", &platform_member, None).await.status,
+        204
+    );
+    assert!(!find_member(admin_call("GET", members, None).await.data));
+    assert!(find_member(
+        admin_call("GET", &infra_members, None).await.data
+    ));
+    assert_eq!(admin_call("DELETE", &infra_member, None).await.status, 204);
+    assert!(find_member(admin_call("GET", members, None).await.data));
+    assert_eq!(
+        call(&router, "GET", "/api/me", Some(member_cookie), None, true)
+            .await
+            .status,
+        200
+    );
+    assert_eq!(admin_call("DELETE", &platform_path, None).await.status, 204);
+    let dashboard = admin_call("GET", "/api/dashboard", None).await.data;
+    assert!(
+        dashboard["audit"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["action"] == "department_member_removed"
+                && x["target_label"] == "技术运营"
+                && x["target_email"] == MEMBER)
+    );
+
+    let product_path = format!("{base}/{product}");
+    let mut deepest = infra.clone();
+    for level in 1..=40 {
+        deepest = create(&format!("深层部门{level}"), Some(&deepest)).await;
+    }
+    assert_eq!(
+        admin_call(
+            "PUT",
+            &product_path,
+            Some(json!({"name":"产品部", "parent_id":deepest}))
+        )
+        .await
+        .status,
+        409
+    );
+
+    // 交叉移动不允许同时成功：第二次写必须基于第一次提交后的祖先路径校验。
+    let one = create("并行部门一", None).await;
+    let two = create("并行部门二", None).await;
+    let one_path = format!("{base}/{one}");
+    let two_path = format!("{base}/{two}");
+    let (first, second) = tokio::join!(
+        admin_call(
+            "PUT",
+            &one_path,
+            Some(json!({"name":"并行部门一", "parent_id":two}))
+        ),
+        admin_call(
+            "PUT",
+            &two_path,
+            Some(json!({"name":"并行部门二", "parent_id":one}))
+        )
+    );
+    let mut statuses = [first.status.as_u16(), second.status.as_u16()];
+    statuses.sort_unstable();
+    assert_eq!(statuses, [200, 409]);
+}
+
+#[tokio::test]
+async fn departments_sqlite() {
+    let dir = tempfile::tempdir().unwrap();
+    department_flow(&format!(
+        "sqlite://{}/aivexis.db?mode=rwc",
+        dir.path().display()
+    ))
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "需要显式指定空的 PostgreSQL 测试库。禁止连接生产库"]
+async fn departments_postgresql() {
+    let uri = std::env::var("AIVEXIS_TEST_DATABASE_URL").expect("请指定空的测试库");
+    department_flow(&uri).await;
+}

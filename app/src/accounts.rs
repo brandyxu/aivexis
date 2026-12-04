@@ -31,7 +31,7 @@ const USER_FIELDS: &str =
 #[derive(Serialize, FromRow)]
 pub(crate) struct User {
     id: String,
-    email: String,
+    pub(crate) email: String,
     username: Option<String>,
     name: String,
     role: String,
@@ -214,8 +214,14 @@ fn require_admin(user: &User) -> Api<()> {
     }
 }
 
-/// SQLite 与 PostgreSQL 都先进行同一行的写入再读取权限，避免并发降权/停用产生竞态。
-async fn write_lock(app: &App) -> Result<Transaction<'static, Any>, sqlx::Error> {
+pub(crate) async fn admin_from(conn: &mut AnyConnection, jar: &CookieJar) -> Api<User> {
+    let actor = user_from(conn, jar, false).await?;
+    require_admin(&actor)?;
+    Ok(actor)
+}
+
+/// 账户与组织写操作共用此锁：先拿锁，再读权限及层级，避免并发降权或互相移动产生竞态。
+pub(crate) async fn write_lock(app: &App) -> Result<Transaction<'static, Any>, sqlx::Error> {
     let mut tx = app.db.begin().await?;
     sqlx::query("UPDATE account_guard SET marker=marker WHERE id=1")
         .execute(&mut *tx)
@@ -223,7 +229,7 @@ async fn write_lock(app: &App) -> Result<Transaction<'static, Any>, sqlx::Error>
     Ok(tx)
 }
 
-async fn by_id(conn: &mut AnyConnection, id: &str) -> Api<User> {
+pub(crate) async fn by_id(conn: &mut AnyConnection, id: &str) -> Api<User> {
     sqlx::query_as::<_, User>(&format!("SELECT {USER_FIELDS} FROM users WHERE id=$1"))
         .bind(id)
         .fetch_optional(conn)
@@ -239,6 +245,20 @@ async fn log(
 ) -> Result<(), sqlx::Error> {
     sqlx::query("INSERT INTO audit_log (id,actor_id,actor_email,action,target_email,created_at) VALUES ($1,$2,$3,$4,$5,$6)")
         .bind(Uuid::new_v4().to_string()).bind(&actor.id).bind(&actor.email).bind(action).bind(target).bind(now())
+        .execute(conn).await?;
+    Ok(())
+}
+
+/// 部门事件保存名称快照；成员归属事件仍保留当时的成员邮箱，避免重命名后丢失上下文。
+pub(crate) async fn log_department(
+    conn: &mut AnyConnection,
+    actor: &User,
+    action: &str,
+    target: &str,
+    department_name: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT INTO audit_log (id,actor_id,actor_email,action,target_email,created_at,target_label) VALUES ($1,$2,$3,$4,$5,$6,$7)")
+        .bind(Uuid::new_v4().to_string()).bind(&actor.id).bind(&actor.email).bind(action).bind(target).bind(now()).bind(department_name)
         .execute(conn).await?;
     Ok(())
 }
@@ -676,6 +696,7 @@ struct Audit {
     actor_email: String,
     action: String,
     target_email: String,
+    target_label: Option<String>,
     created_at: i64,
 }
 
@@ -699,7 +720,7 @@ pub(crate) async fn dashboard(State(app): State<App>, jar: CookieJar) -> Api<Jso
     .bind(now())
     .fetch_one(&mut *conn)
     .await?;
-    let base = "SELECT id,actor_email,action,target_email,created_at FROM audit_log";
+    let base = "SELECT id,actor_email,action,target_email,target_label,created_at FROM audit_log";
     let (active_users, administrators, audit) = if actor.role == "admin" {
         let active =
             sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM users WHERE status='active'")

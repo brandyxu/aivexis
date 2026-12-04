@@ -15,6 +15,7 @@ export interface Audit {
   actor_email: string
   action: string
   target_email: string
+  target_label?: string | null
   created_at: number
 }
 
@@ -29,6 +30,10 @@ export interface Dashboard {
 
 export interface Users { items: User[]; total: number; page: number; page_size: number }
 export interface TemporaryPassword { user: User; temporary_password: string }
+
+export interface Department { id: string; name: string; parent_id: string | null }
+export type DepartmentMember = Pick<User, 'id' | 'name' | 'email' | 'status'>
+export interface DepartmentMembers { items: DepartmentMember[]; has_more: boolean }
 
 export class ApiError extends Error {
   readonly status: number

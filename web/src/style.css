@@ -288,3 +288,50 @@ input[readonly] { background: var(--inset); color: var(--muted); }
   .search-box { flex: 1 1 168px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
+
+/* 部门与人员共用一条组织树；只压缩视觉缩进，深层节点保留实际层级和同等的可操作空间。 */
+.org-panel { min-width: 0; }
+.org-heading, .org-root, .org-tree { padding-inline: clamp(12px, 2.3vw, 28px); }
+.org-heading { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 12px; padding-block: 18px; }
+.org-title-block, .org-actions, .org-root { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.org-actions, .org-root { flex-wrap: wrap; }
+.org-title-block p { margin-top: 3px; color: var(--muted); font-size: .8125rem; line-height: 1.45; }
+.org-mark, .org-person-icon { display: grid; place-items: center; flex: none; border-radius: var(--control-radius); color: var(--accent); background: var(--accent-soft); }
+.org-mark { inline-size: 42px; block-size: 42px; }
+.org-person-icon { inline-size: 28px; block-size: 28px; }
+.org-root { padding-block: 13px; background: var(--inset); border-block: 1px solid var(--line); font-size: .875rem; }
+.org-root > svg, .org-toggle > svg { color: var(--accent); }
+.org-feedback { margin: 0 clamp(12px, 2.3vw, 28px) 14px; }
+.org-tree { --org-step: clamp(10px, 1.3vw, 19px); --org-icon-gap: clamp(4px, 1vw, 9px); list-style: none; margin: 0; padding-block: 6px 12px; }
+.org-node { position: relative; min-width: 0; padding-inline-start: calc(var(--org-indent) * var(--org-step)); }
+/* 垂直引导线和内容列对齐让子部门、直属成员的并列关系更容易辨认。 */
+.org-node--nested::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: calc((var(--org-indent) - .43) * var(--org-step)); border-inline-start: 1px solid var(--line); pointer-events: none; }
+.org-row { display: flex; align-items: center; gap: 6px; min-width: 0; border-bottom: 1px solid var(--line); }
+.org-row:hover { background: var(--inset); }
+.org-row--open strong { color: var(--accent-hover); }
+.org-toggle { display: flex; align-items: center; gap: var(--org-icon-gap); flex: 1; min-width: 0; min-height: 44px; padding: 7px 4px; background: transparent; border: 0; border-radius: var(--control-radius); color: var(--ink); text-align: start; }
+.org-toggle strong, .org-person strong { font-size: .875rem; overflow-wrap: anywhere; }
+.org-toggle[aria-expanded='true'] .org-chevron { rotate: 90deg; }
+.org-depth { flex: none; color: var(--muted); font-size: .75rem; }
+.org-row-action { flex: none; padding-inline: 6px; }
+.org-member { padding-block: 3px; }
+.org-person { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding-inline-start: calc(2px + 2 * var(--org-icon-gap)); }
+.org-person-name { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; }
+.org-person > span:last-child, .org-matches span { min-width: 0; overflow-wrap: anywhere; }
+.org-person small, .org-matches small { display: block; color: var(--muted); font-size: .75rem; line-height: 1.45; }
+.org-branch { min-height: 44px; padding: 9px 4px; color: var(--muted); font-size: .8125rem; }
+.org-branch > button { margin-block: -7px; }
+.org-modal { width: min(calc(100% - 24px), 512px); }
+.org-search { display: flex; gap: 8px; margin-bottom: 12px; }
+.org-search button { flex: none; }
+.org-matches { min-width: 0; margin: 0; padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--control-radius); }
+.org-matches legend { color: var(--muted); font-size: .8125rem; }
+.org-matches label { display: flex; align-items: center; gap: 10px; padding: 5px; min-height: 44px; cursor: pointer; }
+.org-matches input { width: 18px; height: 18px; min-height: 0; flex: none; accent-color: var(--accent); }
+.org-dialog-actions { justify-content: flex-end; }
+.org-edit-actions { border-top: 1px solid var(--line); padding-top: 5px; }
+.org-danger { color: var(--danger-ink); }
+.org-danger-button, .org-danger-button:hover:not(:disabled) { background: var(--danger-ink); }
+@media (max-width: 500px) {
+  .org-heading .org-actions { width: 100%; justify-content: space-between; }
+}

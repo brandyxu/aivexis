@@ -1,4 +1,5 @@
 mod accounts;
+mod departments;
 mod limiter;
 
 use std::{
@@ -100,6 +101,19 @@ impl App {
             .route("/api/users", get(accounts::list).post(accounts::create))
             .route("/api/users/{id}", axum::routing::patch(accounts::edit))
             .route("/api/users/{id}/password", post(accounts::reset_password))
+            .route(
+                "/api/departments",
+                get(departments::list).post(departments::create),
+            )
+            .route("/api/departments/members", get(departments::members))
+            .route(
+                "/api/departments/{id}",
+                axum::routing::put(departments::update).delete(departments::remove),
+            )
+            .route(
+                "/api/departments/{id}/members/{user_id}",
+                axum::routing::put(departments::add_member).delete(departments::remove_member),
+            )
             .fallback(|| async {
                 (
                     StatusCode::NOT_FOUND,

@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import brandMark from './assets/mark.svg'
 import { api, ApiError, displayTime, type Dashboard, type User } from './api'
+import Departments from './components/Departments.vue'
 import Icon from './components/Icon.vue'
 import LoginPanel from './components/LoginPanel.vue'
 import Members from './components/Members.vue'
@@ -20,11 +21,11 @@ const dashboardBusy = ref(false)
 let sessionGeneration = 0
 const section = ref('overview')
 const content = ref<HTMLElement | null>(null)
-const titles: Record<string, string> = { overview: '工作台', members: '成员管理', account: '账号安全' }
-const auditLabels: Record<string, string> = { login: '登录控制台', logout_all: '退出所有设备', profile_updated: '更新个人资料', password_changed: '修改密码', user_created: '新增成员', user_enabled: '启用成员', user_disabled: '停用成员', role_updated: '调整成员角色', password_reset: '重置成员密码' }
+const titles: Record<string, string> = { overview: '工作台', departments: '部门管理', members: '成员管理', account: '账号安全' }
+const auditLabels: Record<string, string> = { login: '登录控制台', logout_all: '退出所有设备', profile_updated: '更新个人资料', password_changed: '修改密码', user_created: '新增成员', user_enabled: '启用成员', user_disabled: '停用成员', role_updated: '调整成员角色', password_reset: '重置成员密码', department_created: '新增部门', department_updated: '更新部门', department_deleted: '删除部门', department_member_added: '添加部门成员', department_member_removed: '移除部门成员' }
 const initial = computed(() => [...(viewer.value?.name ?? 'A')][0]?.toUpperCase())
 const admin = computed(() => viewer.value?.role === 'admin')
-const nav = computed(() => [{ id: 'overview', icon: 'grid' }, ...(admin.value ? [{ id: 'members', icon: 'people' }] : []), { id: 'account', icon: 'shield' }])
+const nav = computed(() => [{ id: 'overview', icon: 'grid' }, ...(admin.value ? [{ id: 'departments', icon: 'organization' }, { id: 'members', icon: 'people' }] : []), { id: 'account', icon: 'shield' }])
 
 function route() {
   const hash = window.location.hash.slice(1)
@@ -164,7 +165,7 @@ onUnmounted(() => window.removeEventListener('hashchange', route))
                   <p v-if="!dashboard.audit.length" class="empty">暂无操作记录</p>
                   <ol v-else class="activity">
                     <li v-for="item in dashboard.audit" :key="item.id">
-                      <div><strong>{{ auditLabels[item.action] ?? item.action }}</strong><small>{{ item.actor_email }}<template v-if="item.actor_email !== item.target_email"> → {{ item.target_email }}</template></small></div>
+                      <div><strong>{{ auditLabels[item.action] ?? item.action }}</strong><small>{{ item.actor_email }}<template v-if="item.actor_email !== item.target_email"> → {{ item.target_email }}</template><template v-if="item.target_label"> · {{ item.target_label }}</template></small></div>
                       <time :datetime="new Date(item.created_at * 1000).toISOString()">{{ displayTime(item.created_at) }}</time>
                     </li>
                   </ol>
@@ -178,6 +179,10 @@ onUnmounted(() => window.removeEventListener('hashchange', route))
                 </section>
               </div>
             </template>
+          </template>
+          <template v-else-if="section === 'departments' && admin">
+            <header class="page-heading"><div><h1 id="page-title">部门管理</h1><p>维护组织层级与成员归属。</p></div></header>
+            <Departments @failure="failure" />
           </template>
           <template v-else-if="section === 'members' && admin">
             <header class="page-heading"><div><h1 id="page-title">成员管理</h1><p>管理成员、角色与访问状态。</p></div></header>
