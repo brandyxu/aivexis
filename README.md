@@ -1,0 +1,29 @@
+# Aivexis · 企业 AI 网关
+
+Aivexis 是面向企业的 AI 网关。首版交付网关的**身份与访问控制台**，不包含模型转发、上游适配、API 密钥、配额或用量统计。
+
+- **登录与账号安全**：企业邮箱登录、首登强制修改临时密码、个人资料、密码管理、单设备或全设备退出。
+- **成员治理**：管理员创建成员、分配角色、启用/停用、重置密码、搜索成员和查看操作日志。没有开放注册或邮箱自助找回；请联系组织管理员。临时密码生成时只在界面显示一次，请经安全渠道转交。
+- **工作台**：展示真实的成员、会话和操作记录，以及当前数据库和登录限流后端。
+
+## 本地启动
+
+准备 Rust 1.93、Node.js 24，首次启动前配置空库管理员：
+
+```sh
+cp .env.example .env
+# 编辑 .env：设置 BOOTSTRAP_ADMIN_EMAIL 和强随机 BOOTSTRAP_ADMIN_PASSWORD
+cargo run --locked
+# 另开终端
+cd web && npm ci && npm run dev
+```
+
+访问 `http://localhost:5173`。默认使用 `data/aivexis.db` 和进程内限流；应用启动时自动迁移，初始化凭据仅空库使用。`cargo test --locked` 验证 SQLite 账户流程；PostgreSQL 账户集成测试请通过 `AIVEXIS_TEST_DATABASE_URL` 指向专用空测试库并运行 `cargo test --locked accounts_postgresql -- --ignored`，**不要用生产库**。
+
+## Docker 与部署
+
+`app/` 是 Rust/Axum 后端，`web/` 是 Vue 3 前端。容器内 Nginx 在 `8080` 同源提供页面和 `/api`。部署时设置 `DATABASE_URL` 使用 PostgreSQL 18；缺省则使用 SQLite，并需持久化 `/data`。设置 `REDIS_URL` 启用 Redis 登录限流，未设置则使用内存模式。明确传入但无法连接的依赖不会静默回退。公网部署应启用 `COOKIE_SECURE=true` 并配置 `PUBLIC_ORIGIN`。
+
+`cx` 使用 Ubuntu 26.04 的私有构建/运行基础镜像。基础镜像更新时，在服务器上运行 `deploy/build-base.sh`；日常发布复用基础镜像、Cargo 和 npm 缓存。推送 `main` 后运行 `ssh cx /opt/aivexis/release.sh "$(git rev-parse HEAD)"`，脚本按 Git SHA 构建、检查候选容器，再切换宿主 Nginx HTTPS 路由。生产配置位于 `cx:/opt/aivexis/app.env`，不入库。数据库迁移须保持向后兼容，因为自动回滚只恢复应用路由，不回退数据。
+
+项目协作规则见 [AGENTS.md](AGENTS.md)。

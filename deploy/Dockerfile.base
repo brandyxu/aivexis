@@ -1,0 +1,27 @@
+# Ubuntu 26.04 构建与运行基础镜像分离，业务交付镜像不带编译器或 Node。
+FROM node:24-bookworm-slim AS node
+FROM ubuntu:26.04 AS build
+ARG RUST_VERSION=1.93.0
+ENV DEBIAN_FRONTEND=noninteractive CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup PATH=/opt/cargo/bin:$PATH
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl build-essential pkg-config && rm -rf /var/lib/apt/lists/* \
+    && curl --proto '=https' --tlsv1.2 -fsSL --retry 3 https://sh.rustup.rs -o /tmp/rustup.sh \
+    && sh /tmp/rustup.sh -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" \
+    && rm /tmp/rustup.sh
+COPY --from=node /usr/local/ /usr/local/
+RUN rustc --version && node --version && npm --version
+WORKDIR /src
+
+FROM ubuntu:26.04 AS runtime
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends nginx ca-certificates curl tini gettext-base && rm -rf /var/lib/apt/lists/* \
+    && groupadd -g 10001 aivexis && useradd -u 10001 -g 10001 -M -s /usr/sbin/nologin aivexis \
+    && install -d -o 10001 -g 10001 /data /var/cache/aivexis
+COPY deploy/nginx.container.conf /etc/aivexis/nginx.conf.template
+COPY --chmod=755 deploy/container-entrypoint.sh /usr/local/bin/aivexis-entrypoint
+ENV LISTEN_ADDR=127.0.0.1:8081 SQLITE_PATH=/data/aivexis.db TRUST_LOOPBACK_PROXY=true
+ENV AIVEXIS_TRUSTED_PROXY=127.0.0.1
+WORKDIR /data
+USER 10001:10001
+EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=6s --start-period=20s --retries=3 CMD curl -fsS --max-time 5 http://127.0.0.1:8080/api/health >/dev/null || exit 1
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/aivexis-entrypoint"]

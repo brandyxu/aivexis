@@ -1,0 +1,9 @@
+.git
+.codegraph
+.env
+.env.*
+data
+target
+web/node_modules
+web/dist
+.DS_Store
