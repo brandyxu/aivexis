@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import brandMark from '../assets/mark.svg'
 import { api, type User } from '../api'
 import Icon from './Icon.vue'
+import loginIllustration from '../assets/login-art.svg'
 
 const props = defineProps<{ notice: string }>()
 const emit = defineEmits<{ login: [user: User] }>()
@@ -32,7 +34,7 @@ async function submit() {
     <!-- 表单单独滚动，软键盘或短视口下仍能访问所有字段和提交按钮。 -->
     <section class="login-main local-scroll" tabindex="0" aria-labelledby="login-title">
       <div class="login-content">
-        <div class="brand-lockup login-brand"><img src="/mark.svg" width="38" height="38" alt="" /> Aivexis</div>
+        <div class="brand-lockup login-brand"><img :src="brandMark" width="38" height="38" alt="" /> Aivexis</div>
         <form class="login-form" aria-labelledby="login-title" @submit.prevent="submit">
           <h1 id="login-title">登录控制台</h1>
           <p v-if="props.notice && !error" class="feedback success" role="status">{{ props.notice }}</p>
@@ -52,6 +54,6 @@ async function submit() {
       </div>
     </section>
     <!-- 右侧图形仅用于品牌表达，不承载文字、状态或操作。 -->
-    <div class="login-art" aria-hidden="true"><img src="/login-art.svg" width="640" height="720" alt="" /></div>
+    <div class="login-art" aria-hidden="true"><img :src="loginIllustration" width="640" height="720" alt="" /></div>
   </main>
 </template>

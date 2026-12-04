@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import brandMark from './assets/mark.svg'
 import { api, ApiError, displayTime, type Dashboard, type User } from './api'
 import Icon from './components/Icon.vue'
 import LoginPanel from './components/LoginPanel.vue'
@@ -109,7 +110,7 @@ onUnmounted(() => window.removeEventListener('hashchange', route))
 <template>
   <main v-if="loading || startupError" class="center-stage local-scroll" tabindex="0" aria-labelledby="startup-title">
     <section class="panel startup">
-      <img src="/mark.svg" width="40" height="40" alt="Aivexis" />
+      <img :src="brandMark" width="40" height="40" alt="Aivexis" />
       <h1 id="startup-title">{{ loading ? '正在检查会话' : '无法连接控制台' }}</h1>
       <p v-if="startupError" role="alert">{{ startupError }}</p>
       <button v-if="startupError" class="primary" @click="initialize">重试</button>
@@ -118,7 +119,7 @@ onUnmounted(() => window.removeEventListener('hashchange', route))
   <LoginPanel v-else-if="!viewer" :notice="notice" @login="accept" />
   <main v-else-if="viewer.must_change" class="center-stage local-scroll" tabindex="0" aria-labelledby="force-title">
     <section class="panel startup force-panel">
-      <img src="/mark.svg" width="40" height="40" alt="Aivexis" />
+      <img :src="brandMark" width="40" height="40" alt="Aivexis" />
       <h1 id="force-title">设置新密码</h1>
       <p>首次登录需要更换临时密码。</p>
       <p v-if="error" role="alert" class="feedback danger">{{ error }}</p>
@@ -129,7 +130,7 @@ onUnmounted(() => window.removeEventListener('hashchange', route))
   <div v-else class="console">
     <a class="skip-link" href="#console-content" @click.prevent="content?.focus()">跳到主内容</a>
     <aside class="sidebar local-scroll" aria-label="侧栏">
-      <div class="brand-lockup"><img src="/mark.svg" width="36" height="36" alt="" /> Aivexis</div>
+      <div class="brand-lockup"><img :src="brandMark" width="36" height="36" alt="" /> Aivexis</div>
       <nav aria-label="控制台导航">
         <a v-for="item in nav" :key="item.id" :href="`#${item.id}`" :aria-current="section === item.id ? 'page' : undefined"><Icon :name="item.icon" :size="18" />{{ titles[item.id] }}</a>
       </nav>
@@ -140,7 +141,6 @@ onUnmounted(() => window.removeEventListener('hashchange', route))
       </div>
     </aside>
     <main class="console-main">
-      <header class="console-header"><span>企业 AI 网关 <span class="slash" aria-hidden="true">/</span> <strong>{{ titles[section] }}</strong></span></header>
       <!-- 视口只承载壳层；切页、触摸和键盘滚动均在主内容区内完成。 -->
       <section id="console-content" ref="content" class="console-scroll local-scroll" tabindex="0" aria-labelledby="page-title">
         <div class="console-content">
@@ -152,11 +152,12 @@ onUnmounted(() => window.removeEventListener('hashchange', route))
             </header>
             <p v-if="dashboardBusy && !dashboard" class="empty" role="status">正在加载工作台…</p>
             <template v-if="dashboard">
-              <div class="stats-grid">
-                <article v-if="admin" class="panel stat"><div><Icon name="people" :size="18" />启用成员</div><strong>{{ dashboard.active_users }}</strong></article>
-                <article v-if="admin" class="panel stat"><div><Icon name="shield" :size="18" />启用管理员</div><strong>{{ dashboard.administrators }}</strong></article>
-                <article class="panel stat"><div><Icon name="pulse" :size="18" />我的活动会话</div><strong>{{ dashboard.my_sessions }}</strong></article>
-              </div>
+              <!-- 真实指标共享同一概览区，用名称和值配对；成员只显示自己的会话数据。 -->
+              <dl class="panel stats-grid" :class="{ 'stats-grid--admin': admin }" aria-label="访问概览">
+                <div v-if="admin" class="stat"><dt><Icon name="people" :size="18" />启用成员</dt><dd>{{ dashboard.active_users }}</dd></div>
+                <div v-if="admin" class="stat"><dt><Icon name="shield" :size="18" />启用管理员</dt><dd>{{ dashboard.administrators }}</dd></div>
+                <div class="stat"><dt><Icon name="pulse" :size="18" />我的活动会话</dt><dd>{{ dashboard.my_sessions }}</dd></div>
+              </dl>
               <div class="detail-grid">
                 <section class="panel detail-panel" aria-labelledby="audit-title">
                   <header class="panel-heading"><h2 id="audit-title">{{ admin ? '操作日志' : '我的操作日志' }}</h2><Icon name="clock" :size="19" /></header>

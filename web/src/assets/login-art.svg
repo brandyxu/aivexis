@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 720" fill="none">
+  <defs>
+    <radialGradient id="wash" cx=".38" cy=".29" r=".75"><stop stop-color="#f6ece0"/><stop offset="1" stop-color="#e9d6c5"/></radialGradient>
+    <linearGradient id="wire" x1="135" y1="540" x2="497" y2="190" gradientUnits="userSpaceOnUse"><stop stop-color="#a8795d" stop-opacity=".24"/><stop offset=".52" stop-color="#996f54" stop-opacity=".61"/><stop offset="1" stop-color="#b9947a" stop-opacity=".36"/></linearGradient>
+    <linearGradient id="core" x1="243" y1="280" x2="394" y2="440" gradientUnits="userSpaceOnUse"><stop stop-color="#fdf7ef"/><stop offset="1" stop-color="#ecdbca"/></linearGradient>
+    <filter id="shadow" x="0" y="0" width="640" height="720" filterUnits="userSpaceOnUse"><feDropShadow dx="0" dy="16" stdDeviation="24" flood-color="#926149" flood-opacity=".21"/></filter>
+  </defs>
+  <path d="M0 0h640v720H0z" fill="url(#wash)"/>
+  <!-- 延续原有品牌轨道，减去纹理和辅助线，让图形退居表单之后。 -->
+  <g stroke="url(#wire)">
+    <circle cx="320" cy="360" r="196"/><circle cx="320" cy="360" r="153"/>
+    <ellipse cx="320" cy="360" rx="252" ry="104" transform="rotate(-32 320 360)"/>
+    <ellipse cx="320" cy="360" rx="222" ry="112" transform="rotate(41 320 360)"/>
+  </g>
+  <circle cx="476" cy="275" r="6" fill="#aa724f" stroke="#f2e5d8" stroke-width="2"/>
+  <circle cx="163" cy="469" r="4" fill="#ead7c7" stroke="#a47557"/>
+  <rect x="252" y="292" width="136" height="136" rx="34" fill="url(#core)" stroke="#fbf1e6" filter="url(#shadow)"/>
+  <path d="M283 388 320 327l37 61M300 363h40" stroke="#80462f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

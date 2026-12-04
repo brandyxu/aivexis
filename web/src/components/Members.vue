@@ -83,16 +83,24 @@ onMounted(() => void load())
     </form>
     <p v-if="error" role="alert" class="feedback danger">{{ error }}</p>
     <p v-if="loading && !list" class="empty" role="status">正在加载成员…</p>
-    <!-- 表格仅在自身内横向滚动；纵向浏览继续交给控制台内容区。 -->
-    <div v-if="list?.items.length" class="table-scroll local-scroll" role="region" tabindex="0" aria-label="成员列表，可横向滚动">
-      <table><thead><tr><th scope="col">成员</th><th scope="col">角色</th><th scope="col">状态</th><th scope="col">最近登录</th><th scope="col">操作</th></tr></thead>
-        <tbody><tr v-for="item in list.items" :key="item.id">
-          <td><strong>{{ item.name }} <small v-if="item.id === viewer.id">（你）</small></strong><small>{{ item.email }}</small></td>
-          <td><span class="chip">{{ item.role === 'admin' ? '管理员' : '成员' }}</span></td>
-          <td><span class="chip" :class="item.status === 'active' ? 'good' : 'muted'">{{ item.status === 'disabled' ? '已停用' : item.must_change ? '待改密' : '已启用' }}</span></td>
-          <td>{{ displayTime(item.last_login) }}</td>
-          <td><div v-if="item.id !== viewer.id" class="row-actions"><button class="text-button" @click="open('edit', item)">编辑</button><button class="text-button" @click="open('reset', item)">重置密码</button></div><span v-else>—</span></td>
-        </tr></tbody>
+    <!-- 同一份成员数据在窄屏按行重排，保留表格语义和同一组操作；中等宽度仍可局部横滑。 -->
+    <div v-if="list?.items.length" class="table-scroll local-scroll" role="region" tabindex="0" aria-label="成员列表">
+      <table class="member-table" role="table" aria-labelledby="members-title">
+        <thead role="rowgroup">
+          <tr role="row"><th scope="col" role="columnheader">成员</th><th scope="col" role="columnheader">角色</th><th scope="col" role="columnheader">状态</th><th scope="col" role="columnheader">最近登录</th><th scope="col" role="columnheader">操作</th></tr>
+        </thead>
+        <tbody role="rowgroup">
+          <tr v-for="item in list.items" :key="item.id" role="row">
+            <td class="member-person" role="cell"><strong>{{ item.name }} <small v-if="item.id === viewer.id">（你）</small></strong><small>{{ item.email }}</small></td>
+            <td class="member-role" role="cell"><span class="chip">{{ item.role === 'admin' ? '管理员' : '成员' }}</span></td>
+            <td class="member-status" role="cell"><span class="chip" :class="item.status === 'disabled' ? 'muted' : item.must_change ? 'pending' : 'good'">{{ item.status === 'disabled' ? '已停用' : item.must_change ? '待改密' : '已启用' }}</span></td>
+            <td class="member-time" role="cell"><span class="member-time-label" aria-hidden="true">最近登录：</span>{{ displayTime(item.last_login) }}</td>
+            <td class="member-actions" role="cell">
+              <div v-if="item.id !== viewer.id" class="row-actions"><button class="text-button" @click="open('edit', item)">编辑</button><button class="text-button" @click="open('reset', item)">重置密码</button></div>
+              <span v-else class="member-self-action" aria-label="无可用操作">—</span>
+            </td>
+          </tr>
+        </tbody>
       </table>
     </div>
     <p v-else-if="list && !loading && !error" class="empty">没有找到符合条件的成员。</p>
