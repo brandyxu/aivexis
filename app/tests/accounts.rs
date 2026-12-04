@@ -392,6 +392,41 @@ async fn flow(url: &str) {
             .status,
         401
     );
+
+    // 运维只切换登录标识，不改变角色、原邮箱、密码或其他成员的登录方式。
+    let pool = sqlx::AnyPool::connect(url).await.unwrap();
+    let changed = sqlx::query("UPDATE users SET username=$1 WHERE email=$2")
+        .bind("aivexis")
+        .bind(ADMIN)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(changed.rows_affected(), 1);
+    assert_eq!(login(&router, ADMIN, CHANGED).await.status, 401);
+    let renamed = call(
+        &router,
+        "POST",
+        "/api/auth/login",
+        None,
+        Some(json!({"identifier":" AIVEXIS ","password":CHANGED})),
+        true,
+    )
+    .await;
+    assert_eq!(renamed.status, 200);
+    assert_eq!(renamed.data["id"], admin_id);
+    assert_eq!(renamed.data["username"], "aivexis");
+    assert_eq!(renamed.data["email"], ADMIN);
+    assert_eq!(renamed.data["role"], "admin");
+    assert_eq!(
+        login(
+            &router,
+            MEMBER,
+            reset.data["temporary_password"].as_str().unwrap()
+        )
+        .await
+        .status,
+        200
+    );
 }
 
 #[tokio::test]

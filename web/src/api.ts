@@ -2,6 +2,7 @@ export interface User {
   id: string
   name: string
   email: string
+  username: string | null
   role: 'admin' | 'member'
   status: 'active' | 'disabled'
   must_change: number

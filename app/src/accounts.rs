@@ -25,12 +25,14 @@ use crate::{ApiError, App, client_ip, now};
 type Api<T> = Result<T, ApiError>;
 const COOKIE: &str = "aivexis_session";
 const SESSION_TTL: i64 = 12 * 60 * 60;
-const USER_FIELDS: &str = "id, email, name, role, status, must_change, created_at, last_login";
+const USER_FIELDS: &str =
+    "id, email, username, name, role, status, must_change, created_at, last_login";
 
 #[derive(Serialize, FromRow)]
 pub(crate) struct User {
     id: String,
     email: String,
+    username: Option<String>,
     name: String,
     role: String,
     status: String,
@@ -285,7 +287,9 @@ pub(crate) async fn bootstrap(
 
 #[derive(Deserialize)]
 pub(crate) struct Login {
-    email: String,
+    // 保留旧客户端的 email 字段兼容性；实际允许的标识仍由账户配置决定。
+    #[serde(alias = "email")]
+    identifier: String,
     password: String,
 }
 
@@ -299,17 +303,37 @@ pub(crate) async fn login(
     let ip = client_ip(&app, peer.ip(), &headers).to_string();
     app.limiter.check("login-ip", &ip, 36).await?;
     let denied_login =
-        || ApiError::new(StatusCode::UNAUTHORIZED, "邮箱或密码不正确，或该账号已停用");
-    let email = validate_email(&input.email).map_err(|_| denied_login())?;
+        || ApiError::new(StatusCode::UNAUTHORIZED, "账号或密码不正确，或该账号已停用");
+    let input_id = input.identifier.trim();
+    let uses_email = input_id.contains('@');
+    // 配置用户名后只接受新登录标识。邮箱仍用于成员资料及审计，不是第二个登录入口。
+    let (identifier, filter) = if uses_email {
+        (
+            validate_email(input_id).map_err(|_| denied_login())?,
+            "email=$1 AND username IS NULL",
+        )
+    } else {
+        if !(3..=64).contains(&input_id.len())
+            || !input_id
+                .bytes()
+                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'.' | b'_' | b'-'))
+        {
+            return Err(denied_login());
+        }
+        (input_id.to_ascii_lowercase(), "username=$1")
+    };
     if input.password.is_empty() || input.password.len() > 128 {
         return Err(denied_login());
     }
-    app.limiter.check("login-email", &email, 10).await?;
-    let credential =
-        sqlx::query_as::<_, Credential>("SELECT id,password_hash,status FROM users WHERE email=$1")
-            .bind(&email)
-            .fetch_optional(&app.db)
-            .await?;
+    app.limiter
+        .check("login-identifier", &identifier, 10)
+        .await?;
+    let credential = sqlx::query_as::<_, Credential>(&format!(
+        "SELECT id,password_hash,status FROM users WHERE {filter}"
+    ))
+    .bind(&identifier)
+    .fetch_optional(&app.db)
+    .await?;
     if !verify(
         &app,
         input.password,
@@ -336,6 +360,10 @@ pub(crate) async fn login(
         return Err(denied_login());
     }
     let user = by_id(&mut tx, &credential.id).await?;
+    // 在事务内再次确认标识未被换掉，防止改名时正在进行的旧邮箱认证签发新会话。
+    if user.username.as_deref().unwrap_or(&user.email) != identifier {
+        return Err(denied_login());
+    }
     let raw = token();
     sqlx::query("DELETE FROM sessions WHERE expires_at<=$1")
         .bind(now())

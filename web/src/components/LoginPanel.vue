@@ -6,7 +6,7 @@ import GatewayGraphic from './GatewayGraphic.vue'
 
 const props = defineProps<{ notice: string }>()
 const emit = defineEmits<{ login: [user: User] }>()
-const email = ref('')
+const identifier = ref('')
 const password = ref('')
 const reveal = ref(false)
 const busy = ref(false)
@@ -17,7 +17,7 @@ async function submit() {
   busy.value = true
   error.value = ''
   try {
-    const user = await api<User>('/auth/login', 'POST', { email: email.value, password: password.value })
+    const user = await api<User>('/auth/login', 'POST', { identifier: identifier.value, password: password.value })
     emit('login', user)
   } catch (e) {
     error.value = e instanceof Error ? e.message : '登录失败，请重试。'
@@ -49,7 +49,8 @@ async function submit() {
         <p class="intro">使用组织管理员分配的企业账号继续。</p>
         <p v-if="props.notice && !error" class="feedback success" role="status">{{ props.notice }}</p>
         <p v-if="error" class="feedback danger" role="alert">{{ error }}</p>
-        <label class="field">工作邮箱<input v-model="email" name="email" type="email" placeholder="name@company.com" autocomplete="username" maxlength="254" required /></label>
+        <!-- 用户名和邮箱共用登录字段，保留密码管理器识别并避免浏览器拦截非邮箱账号。 -->
+        <label class="field">登录账号<input v-model="identifier" name="username" type="text" placeholder="用户名或工作邮箱" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required /></label>
         <label class="field" for="login-password">密码</label>
         <div class="password-field">
           <input id="login-password" v-model="password" name="password" :type="reveal ? 'text' : 'password'" placeholder="输入账号密码" autocomplete="current-password" required />
