@@ -17,6 +17,7 @@ const name = ref('')
 const busy = ref(false)
 const dashboard = ref<Dashboard | null>(null)
 const dashboardBusy = ref(false)
+let sessionGeneration = 0
 const section = ref('overview')
 const titles: Record<string, string> = { overview: '工作台', members: '成员管理', account: '账号安全' }
 const auditLabels: Record<string, string> = { login: '登录控制台', logout_all: '退出所有设备', profile_updated: '更新个人资料', password_changed: '修改密码', user_created: '新增成员', user_enabled: '启用成员', user_disabled: '停用成员', role_updated: '调整成员角色', password_reset: '重置成员密码' }
@@ -29,7 +30,14 @@ function route() {
   section.value = nav.value.some(item => item.id === hash) ? hash : 'overview'
   error.value = profileMessage.value = ''
 }
+// 切换登录身份时丢弃仍在途的工作台响应，避免新账号看到上个会话的数据。
+function invalidateDashboard() {
+  sessionGeneration++
+  dashboard.value = null
+  dashboardBusy.value = false
+}
 function accept(user: User) {
+  invalidateDashboard()
   viewer.value = user
   name.value = user.name
   notice.value = ''
@@ -39,7 +47,7 @@ function accept(user: User) {
 function failure(e: unknown) {
   if (e instanceof ApiError && e.status === 401) {
     viewer.value = null
-    dashboard.value = null
+    invalidateDashboard()
     notice.value = '会话已结束，请重新登录。'
   }
 }
@@ -52,11 +60,19 @@ async function initialize() {
 }
 async function loadDashboard() {
   if (dashboardBusy.value) return
+  const generation = sessionGeneration
   dashboardBusy.value = true
   error.value = ''
-  try { dashboard.value = await api<Dashboard>('/dashboard') }
-  catch (e) { failure(e); error.value = e instanceof Error ? e.message : '无法加载工作台。' }
-  finally { dashboardBusy.value = false }
+  try {
+    const data = await api<Dashboard>('/dashboard')
+    if (generation === sessionGeneration) dashboard.value = data
+  } catch (e) {
+    if (generation !== sessionGeneration) return
+    failure(e)
+    error.value = e instanceof Error ? e.message : '无法加载工作台。'
+  } finally {
+    if (generation === sessionGeneration) dashboardBusy.value = false
+  }
 }
 async function logout(all = false) {
   if (busy.value) return
@@ -65,7 +81,7 @@ async function logout(all = false) {
   try {
     await api(all ? '/auth/logout-all' : '/auth/logout', 'POST')
     viewer.value = null
-    dashboard.value = null
+    invalidateDashboard()
     notice.value = all ? '已退出所有设备。' : '已安全退出。'
   } catch (e) { failure(e); error.value = e instanceof Error ? e.message : '退出失败。' }
   finally { busy.value = false }
@@ -80,7 +96,7 @@ async function saveProfile() {
 }
 function passwordChanged() {
   viewer.value = null
-  dashboard.value = null
+  invalidateDashboard()
   notice.value = '密码已更新，其他会话已撤销。请用新密码登录。'
 }
 watch(section, (value) => { if (value === 'overview' && viewer.value && !viewer.value.must_change) void loadDashboard() })
