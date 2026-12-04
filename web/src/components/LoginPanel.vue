@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import brandMark from '../assets/mark.svg'
+import brandMark from '../assets/mark-login.svg'
 import { api, type User } from '../api'
 import Icon from './Icon.vue'
 import LoginBackdrop from './LoginBackdrop.vue'
@@ -12,6 +12,13 @@ const password = ref('')
 const reveal = ref(false)
 const busy = ref(false)
 const error = ref('')
+const motionPaused = ref(false)
+
+// 键盘在表单内部切换焦点时继续暂停；只有焦点真正离开登录区才恢复动效。
+function resumeIfLeaving(event: FocusEvent) {
+  const next = event.relatedTarget
+  if (!(next instanceof Node) || !(event.currentTarget as HTMLElement).contains(next)) motionPaused.value = false
+}
 
 async function submit() {
   if (busy.value) return
@@ -30,8 +37,8 @@ async function submit() {
 </script>
 
 <template>
-  <div class="login-stage">
-    <LoginBackdrop />
+  <div class="login-stage" @focusin="motionPaused = true" @focusout="resumeIfLeaving">
+    <LoginBackdrop :paused="motionPaused" />
     <!-- 登录页自身是可键盘操作的滚动区；软键盘或短视口下仍能访问全部表单内容。 -->
     <main class="login-main local-scroll" tabindex="0" aria-labelledby="login-title">
       <div class="login-content">

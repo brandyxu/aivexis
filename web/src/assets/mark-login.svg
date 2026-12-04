@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <!-- 登录页的蓝紫品牌标记，图形与控制台站点标记一致。 -->
+  <rect width="40" height="40" rx="11" fill="#4354b9"/>
+  <path d="M10.5 27.5 20 12l9.5 15.5M15 21h10" fill="none" stroke="#fff" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
