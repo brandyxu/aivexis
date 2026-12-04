@@ -96,10 +96,12 @@ input[readonly] { background: var(--inset); color: var(--muted); }
   --line: #d7def3;
   --control-line: #8290ad;
   --accent: #4354b9;
+  /* 登录按钮的两端颜色也作为背景晕染与画布的取色源。 */
+  --login-accent-end: #594bc4;
   --accent-hover: #3747a9;
   --accent-soft: #edf0ff;
   position: relative; isolation: isolate; block-size: 100%;
-  background: #eef2ff; color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 8%, var(--paper)); color: var(--ink);
 }
 .login-main { position: relative; z-index: 1; padding-inline: clamp(16px, 5vw, 52px); }
 /* 不使用透明卡片或背景模糊：无论粒子经过哪里，表单与提示的对比度都不变。 */
@@ -119,7 +121,7 @@ input[readonly] { background: var(--inset); color: var(--muted); }
 .login-form { display: grid; gap: 18px; }
 .login-form input { min-height: 48px; background: #f7f9ff; }
 .login-form .password-field .icon-button { inset-block-start: 2px; inset-inline-end: 2px; }
-.login-submit { min-height: 50px; margin-block-start: 6px; font-size: .9375rem; background-image: linear-gradient(105deg, var(--accent), #594bc4); }
+.login-submit { min-height: 50px; margin-block-start: 6px; font-size: .9375rem; background-image: linear-gradient(105deg, var(--accent), var(--login-accent-end)); }
 .login-help { margin-block-start: 20px; text-align: center; color: var(--muted); font-size: .8125rem; line-height: 1.5; }
 .startup {
   flex-shrink: 0; display: grid; justify-items: start; gap: 16px; width: min(100%, 440px);

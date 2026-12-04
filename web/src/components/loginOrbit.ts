@@ -1,7 +1,5 @@
 const TURN = Math.PI * 2
 const MAX_PIXELS = 2_500_000
-// 雾蓝、蓝紫和少量玫紫叠在明亮底色上，色相区分层次而不依赖暗背景发光。
-const PALETTE = ['#426bd8', '#3888c6', '#6d5cca', '#9d62c5', '#3648a2'] as const
 
 // 固定种子让粒子在重绘、调整窗口尺寸和静态模式下保持一致，不产生跳闪。
 function seedRandom(seed: number) {
@@ -11,14 +9,15 @@ function seedRandom(seed: number) {
   }
 }
 
-export function createLoginOrbit(canvas: HTMLCanvasElement) {
+export function createLoginOrbit(canvas: HTMLCanvasElement, { primary, secondary }: { primary: string; secondary: string }) {
   const context = canvas.getContext('2d')
   if (!context) return
   const ctx = context
   const random = seedRandom(417263)
   const dust = Array.from({ length: 166 }, () => ({ x: random(), y: random(), weight: random() }))
-  // 粒子成组沿七条纤维分布；主环、纤维和颗粒共享同一投影，呈现前后景而非平面扫光。
-  const particles = PALETTE.map((_, color) => Array.from({ length: color === 4 ? 130 : 810 }, () => {
+  // 只用主题的两种色相，以透明度和景深区分粒子层；几何分组保持不变。
+  const palette = [primary, primary, secondary, secondary, primary] as const
+  const particles = palette.map((_, band) => Array.from({ length: band === 4 ? 130 : 810 }, () => {
     const lane = Math.floor(random() * 7) - 3
     return { angle: random() * TURN, lane, jitter: (random() - .5) * .041, weight: random(), height: (random() - .5) * .10 }
   }))
@@ -63,7 +62,7 @@ export function createLoginOrbit(canvas: HTMLCanvasElement) {
   function draw(time: number) {
     if (!width || !height) return
     ctx.clearRect(0, 0, width, height)
-    ctx.fillStyle = PALETTE[1]
+    ctx.fillStyle = primary
     for (const point of dust) {
       ctx.globalAlpha = .05 + point.weight * .20
       const size = .45 + point.weight * .8
@@ -72,7 +71,7 @@ export function createLoginOrbit(canvas: HTMLCanvasElement) {
 
     // 纤维只取稀疏采样作为轮廓；主要亮度和动势由沿同一环面运动的粒子构成。
     for (let lane = -3; lane <= 3; lane++) {
-      ctx.strokeStyle = lane > 0 ? PALETTE[2] : PALETTE[0]
+      ctx.strokeStyle = lane > 0 ? secondary : primary
       ctx.beginPath()
       for (let i = 0; i <= 128; i++) {
         project(i / 128 * TURN, lane, 0, 0, time)
@@ -89,7 +88,7 @@ export function createLoginOrbit(canvas: HTMLCanvasElement) {
     }
 
     for (let band = 0; band < particles.length; band++) {
-      ctx.fillStyle = PALETTE[band]!
+      ctx.fillStyle = palette[band]!
       const group = particles[band]!
       // 手机减少粒子数而保留高亮点；粒子沿时间轴运动，不直接按帧累加位置。
       const step = portrait && band !== 4 ? 2 : 1

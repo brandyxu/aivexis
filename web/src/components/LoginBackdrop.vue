@@ -10,7 +10,12 @@ let disconnect: (() => void) | undefined
 onMounted(() => {
   const canvas = surface.value
   if (!canvas) return
-  const orbit = createLoginOrbit(canvas)
+  // 画布不会自动继承 CSS 颜色；挂载时读取按钮同款色值，避免维护一套独立色板。
+  const theme = getComputedStyle(canvas)
+  const primary = theme.getPropertyValue('--accent').trim()
+  const secondary = theme.getPropertyValue('--login-accent-end').trim()
+  if (!primary || !secondary) return
+  const orbit = createLoginOrbit(canvas, { primary, secondary })
   if (!orbit) return // 不支持 Canvas 时仍保留 CSS 的静态底图。
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const forcedColors = window.matchMedia('(forced-colors: active)')
@@ -79,10 +84,9 @@ onBeforeUnmount(() => disconnect?.())
   overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 84% 12%, #ded5ffeb, transparent 57%),
-    radial-gradient(ellipse at 14% 86%, #cbe3ffeb, transparent 58%),
-    radial-gradient(ellipse at 50% 46%, #fbfcff, transparent 64%),
-    linear-gradient(138deg, #f3f6ff, #e9edff);
+    radial-gradient(ellipse at 84% 12%, color-mix(in srgb, var(--login-accent-end) 22%, var(--paper)), transparent 57%),
+    radial-gradient(ellipse at 14% 86%, color-mix(in srgb, var(--accent) 20%, var(--paper)), transparent 58%),
+    radial-gradient(ellipse at 50% 46%, var(--paper), transparent 66%);
 }
 .login-orbit { display: block; inline-size: 100%; block-size: 100%; }
 @media (forced-colors: active) { .login-backdrop { display: none; } }
