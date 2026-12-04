@@ -75,7 +75,7 @@ onMounted(() => void load())
 
 <template>
   <section class="panel members-panel" aria-labelledby="members-title">
-    <header class="panel-heading"><div><div class="eyebrow">DIRECTORY</div><h2 id="members-title">成员目录</h2></div><button class="primary" @click="open('create')"><Icon name="plus" :size="18" /> 新增成员</button></header>
+    <header class="panel-heading"><h2 id="members-title">成员目录</h2><button class="primary" @click="open('create')"><Icon name="plus" :size="18" /> 新增成员</button></header>
     <form class="search-row" @submit.prevent="term = q; load()">
       <label class="search-box"><Icon name="search" :size="18" /><input v-model="q" aria-label="按姓名或邮箱搜索" placeholder="按姓名或邮箱搜索" maxlength="128" /></label>
       <button class="secondary" :disabled="loading">搜索</button>
@@ -83,7 +83,8 @@ onMounted(() => void load())
     </form>
     <p v-if="error" role="alert" class="feedback danger">{{ error }}</p>
     <p v-if="loading && !list" class="empty" role="status">正在加载成员…</p>
-    <div v-if="list?.items.length" class="table-scroll" tabindex="0" aria-label="成员列表，可横向滚动">
+    <!-- 表格仅在自身内横向滚动；纵向浏览继续交给控制台内容区。 -->
+    <div v-if="list?.items.length" class="table-scroll local-scroll" role="region" tabindex="0" aria-label="成员列表，可横向滚动">
       <table><thead><tr><th scope="col">成员</th><th scope="col">角色</th><th scope="col">状态</th><th scope="col">最近登录</th><th scope="col">操作</th></tr></thead>
         <tbody><tr v-for="item in list.items" :key="item.id">
           <td><strong>{{ item.name }} <small v-if="item.id === viewer.id">（你）</small></strong><small>{{ item.email }}</small></td>
@@ -95,10 +96,11 @@ onMounted(() => void load())
       </table>
     </div>
     <p v-else-if="list && !loading && !error" class="empty">没有找到符合条件的成员。</p>
+    <p v-if="list?.items.length" class="table-hint" aria-hidden="true">横向滑动查看更多 <Icon name="arrow" :size="14" /></p>
     <footer v-if="list" class="pagination"><span>共 {{ list.total }} 位成员 · 第 {{ list.page }} / {{ pageCount }} 页</span><div><button class="secondary" :disabled="loading || list.page <= 1" @click="load(list.page - 1)">上一页</button><button class="secondary" :disabled="loading || list.page >= pageCount" @click="load(list.page + 1)">下一页</button></div></footer>
   </section>
-  <dialog ref="dialog" aria-labelledby="member-dialog-title" class="modal" @close="discard" @cancel="saving && $event.preventDefault()">
-    <header class="panel-heading"><div><div class="eyebrow">IDENTITY CONTROL</div><h2 id="member-dialog-title">{{ { create: '新增成员', edit: '编辑成员', reset: '重置成员密码', issued: '临时密码已生成' }[mode] }}</h2></div><button class="icon-button" type="button" aria-label="关闭" :disabled="saving" @click="dialog?.close()"><Icon name="close" /></button></header>
+  <dialog ref="dialog" aria-labelledby="member-dialog-title" class="modal local-scroll" @close="discard" @cancel="saving && $event.preventDefault()">
+    <header class="panel-heading"><h2 id="member-dialog-title">{{ { create: '新增成员', edit: '编辑成员', reset: '重置成员密码', issued: '临时密码已生成' }[mode] }}</h2><button class="icon-button" type="button" aria-label="关闭" :disabled="saving" @click="dialog?.close()"><Icon name="close" /></button></header>
     <p v-if="dialogError" class="feedback danger" role="alert">{{ dialogError }}</p>
     <div v-if="mode === 'issued' && issued" class="stack-form">
       <p>请通过安全渠道将临时密码发送给 <strong>{{ issued.user.email }}</strong>。关闭后不会再次显示；成员首次登录必须修改密码。</p>

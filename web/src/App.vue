@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { api, ApiError, displayTime, type Dashboard, type User } from './api'
-import GatewayGraphic from './components/GatewayGraphic.vue'
 import Icon from './components/Icon.vue'
 import LoginPanel from './components/LoginPanel.vue'
 import Members from './components/Members.vue'
@@ -19,6 +18,7 @@ const dashboard = ref<Dashboard | null>(null)
 const dashboardBusy = ref(false)
 let sessionGeneration = 0
 const section = ref('overview')
+const content = ref<HTMLElement | null>(null)
 const titles: Record<string, string> = { overview: '工作台', members: '成员管理', account: '账号安全' }
 const auditLabels: Record<string, string> = { login: '登录控制台', logout_all: '退出所有设备', profile_updated: '更新个人资料', password_changed: '修改密码', user_created: '新增成员', user_enabled: '启用成员', user_disabled: '停用成员', role_updated: '调整成员角色', password_reset: '重置成员密码' }
 const initial = computed(() => [...(viewer.value?.name ?? 'A')][0]?.toUpperCase())
@@ -100,57 +100,113 @@ function passwordChanged() {
   notice.value = '密码已更新，其他会话已撤销。请用新密码登录。'
 }
 watch(section, (value) => { if (value === 'overview' && viewer.value && !viewer.value.must_change) void loadDashboard() })
+// 标签切换只重置内容区的位置，不移动文档或替换浏览器的历史记录。
+watch(section, () => content.value?.scrollTo(0, 0), { flush: 'post' })
 onMounted(() => { window.addEventListener('hashchange', route); void initialize() })
 onUnmounted(() => window.removeEventListener('hashchange', route))
 </script>
 
 <template>
-  <main v-if="loading || startupError" class="center-stage">
-    <section class="panel startup"><img src="/mark.svg" width="44" height="44" alt="Aivexis" /><h1>{{ loading ? '正在检查会话' : '无法连接控制台' }}</h1><p v-if="startupError" role="alert">{{ startupError }}</p><button v-if="startupError" class="primary" @click="initialize">重试</button></section>
+  <main v-if="loading || startupError" class="center-stage local-scroll" tabindex="0" aria-labelledby="startup-title">
+    <section class="panel startup">
+      <img src="/mark.svg" width="40" height="40" alt="Aivexis" />
+      <h1 id="startup-title">{{ loading ? '正在检查会话' : '无法连接控制台' }}</h1>
+      <p v-if="startupError" role="alert">{{ startupError }}</p>
+      <button v-if="startupError" class="primary" @click="initialize">重试</button>
+    </section>
   </main>
   <LoginPanel v-else-if="!viewer" :notice="notice" @login="accept" />
-  <main v-else-if="viewer.must_change" class="center-stage">
-    <section class="panel startup force-panel"><img src="/mark.svg" width="46" height="46" alt="Aivexis" /><div class="eyebrow">SECURE YOUR ACCOUNT</div><h1>设置你的密码</h1><p>此账号仍使用临时密码。更新后，请用新密码重新登录。</p><p v-if="error" role="alert" class="feedback danger">{{ error }}</p><PasswordForm forced @changed="passwordChanged" @failure="failure" /><button class="text-button" :disabled="busy" @click="logout()">退出登录</button></section>
+  <main v-else-if="viewer.must_change" class="center-stage local-scroll" tabindex="0" aria-labelledby="force-title">
+    <section class="panel startup force-panel">
+      <img src="/mark.svg" width="40" height="40" alt="Aivexis" />
+      <h1 id="force-title">设置新密码</h1>
+      <p>首次登录需要更换临时密码。</p>
+      <p v-if="error" role="alert" class="feedback danger">{{ error }}</p>
+      <PasswordForm forced @changed="passwordChanged" @failure="failure" />
+      <button class="text-button" :disabled="busy" @click="logout()">退出登录</button>
+    </section>
   </main>
   <div v-else class="console">
-    <a class="skip-link" href="#console-main" @click.prevent="($refs.main as HTMLElement)?.focus()">跳到主内容</a>
-    <aside class="sidebar">
-      <div class="brand-lockup"><img src="/mark.svg" width="40" height="40" alt="" /><span>Aivexis<small>企业 AI 网关</small></span></div>
-      <div class="workspace-tag"><span class="signal-dot"></span> 企业工作空间<span>01</span></div>
-      <p class="nav-label">访问治理</p>
-      <nav aria-label="控制台导航"><a v-for="item in nav" :key="item.id" :href="`#${item.id}`" :aria-current="section === item.id ? 'page' : undefined"><Icon :name="item.icon" :size="18" />{{ titles[item.id] }}</a></nav>
-      <div class="sidebar-account"><span class="avatar" aria-hidden="true">{{ initial }}</span><span class="sidebar-identity"><strong>{{ viewer.name }}</strong><small>{{ admin ? '管理员' : '成员' }}</small></span><button class="icon-button" aria-label="退出登录" title="退出登录" :disabled="busy" @click="logout()"><Icon name="exit" :size="19" /></button></div>
+    <a class="skip-link" href="#console-content" @click.prevent="content?.focus()">跳到主内容</a>
+    <aside class="sidebar local-scroll" aria-label="侧栏">
+      <div class="brand-lockup"><img src="/mark.svg" width="36" height="36" alt="" /> Aivexis</div>
+      <nav aria-label="控制台导航">
+        <a v-for="item in nav" :key="item.id" :href="`#${item.id}`" :aria-current="section === item.id ? 'page' : undefined"><Icon :name="item.icon" :size="18" />{{ titles[item.id] }}</a>
+      </nav>
+      <div class="sidebar-account">
+        <span class="avatar" aria-hidden="true">{{ initial }}</span>
+        <span class="sidebar-identity"><strong :title="viewer.name">{{ viewer.name }}</strong><small>{{ admin ? '管理员' : '成员' }}</small></span>
+        <button class="icon-button" aria-label="退出登录" title="退出登录" :disabled="busy" @click="logout()"><Icon name="exit" :size="19" /></button>
+      </div>
     </aside>
-    <main id="console-main" ref="main" class="console-main" tabindex="-1">
-      <header class="console-header"><span>企业工作空间 <span class="slash">/</span> <strong>{{ titles[section] }}</strong></span><span class="access-label"><Icon name="shield" :size="16" /> 已验证身份</span></header>
-      <div class="console-content">
-        <p v-if="error" class="feedback danger" role="alert">{{ error }} <button v-if="section === 'overview'" class="text-button" @click="loadDashboard">重试</button></p>
-        <template v-if="section === 'overview'">
-          <section class="console-hero" aria-labelledby="overview-title"><GatewayGraphic compact /><div class="hero-copy"><div class="eyebrow green"><span class="signal-dot"></span> CONTROL PLANE / 01</div><h1 id="overview-title">网关工作台</h1><p>欢迎回来，{{ viewer.name }}。在这里管理工作空间的身份和访问权限。</p><a :href="admin ? '#members' : '#account'" class="hero-link">{{ admin ? '管理工作空间成员' : '查看账号安全' }}<Icon name="diagonal" :size="16" /></a></div></section>
-          <p v-if="dashboardBusy && !dashboard" class="empty" role="status">正在加载工作空间数据…</p>
-          <template v-if="dashboard">
-            <div class="section-kicker"><span>01 · WORKSPACE SIGNALS</span><span>工作空间概览</span></div>
-            <div class="stats-grid">
-              <article v-if="admin" class="panel stat"><span class="stat-icon"><Icon name="people" :size="19" /></span><span>启用成员</span><strong>{{ dashboard.active_users }}</strong><small>当前可访问工作空间的账号</small></article>
-              <article v-if="admin" class="panel stat"><span class="stat-icon amber"><Icon name="shield" :size="19" /></span><span>启用管理员</span><strong>{{ dashboard.administrators }}</strong><small>拥有成员管理权限的账号</small></article>
-              <article class="panel stat"><span class="stat-icon lavender"><Icon name="pulse" :size="19" /></span><span>我的活动会话</span><strong>{{ dashboard.my_sessions }}</strong><small>包括当前设备</small></article>
-            </div>
-            <div class="detail-grid">
-              <section class="panel detail-panel" aria-labelledby="audit-title"><header class="panel-heading"><div><div class="eyebrow">ACCESS LOG</div><h2 id="audit-title">{{ admin ? '访问与操作日志' : '我的操作日志' }}</h2></div><Icon name="clock" :size="21" /></header><p v-if="!dashboard.audit.length" class="empty">暂无操作记录</p><ol v-else class="activity"><li v-for="item in dashboard.audit" :key="item.id"><span class="activity-dot"></span><div><strong>{{ auditLabels[item.action] ?? item.action }}</strong><small>{{ item.actor_email }}<template v-if="item.actor_email !== item.target_email"> → {{ item.target_email }}</template></small></div><time :datetime="new Date(item.created_at * 1000).toISOString()">{{ displayTime(item.created_at) }}</time></li></ol></section>
-              <section class="panel detail-panel system" aria-labelledby="storage-title"><header class="panel-heading"><div><div class="eyebrow">INFRASTRUCTURE</div><h2 id="storage-title">存储与缓存</h2></div><Icon name="network" :size="21" /></header><dl class="system-rows"><div><dt><Icon name="database" :size="18" /> 持久化</dt><dd>{{ dashboard.database }}</dd></div><div><dt><Icon name="pulse" :size="18" /> 登录限流</dt><dd>{{ dashboard.cache === 'Memory' ? '内存' : dashboard.cache }}</dd></div></dl><div class="roadmap"><span class="eyebrow">下一阶段</span><strong>模型接入与路由</strong><p>当前版本只管理身份与权限，尚未开放模型转发。</p></div></section>
+    <main class="console-main">
+      <header class="console-header"><span>企业 AI 网关 <span class="slash" aria-hidden="true">/</span> <strong>{{ titles[section] }}</strong></span></header>
+      <!-- 视口只承载壳层；切页、触摸和键盘滚动均在主内容区内完成。 -->
+      <section id="console-content" ref="content" class="console-scroll local-scroll" tabindex="0" aria-labelledby="page-title">
+        <div class="console-content">
+          <p v-if="error" class="feedback danger" role="alert">{{ error }} <button v-if="section === 'overview'" class="text-button" @click="loadDashboard">重试</button></p>
+          <template v-if="section === 'overview'">
+            <header class="page-heading">
+              <div><h1 id="page-title">工作台</h1><p>欢迎回来，{{ viewer.name }}。</p></div>
+              <a :href="admin ? '#members' : '#account'" class="secondary">{{ admin ? '管理成员' : '账号安全' }}<Icon name="diagonal" :size="16" /></a>
+            </header>
+            <p v-if="dashboardBusy && !dashboard" class="empty" role="status">正在加载工作台…</p>
+            <template v-if="dashboard">
+              <div class="stats-grid">
+                <article v-if="admin" class="panel stat"><div><Icon name="people" :size="18" />启用成员</div><strong>{{ dashboard.active_users }}</strong></article>
+                <article v-if="admin" class="panel stat"><div><Icon name="shield" :size="18" />启用管理员</div><strong>{{ dashboard.administrators }}</strong></article>
+                <article class="panel stat"><div><Icon name="pulse" :size="18" />我的活动会话</div><strong>{{ dashboard.my_sessions }}</strong></article>
+              </div>
+              <div class="detail-grid">
+                <section class="panel detail-panel" aria-labelledby="audit-title">
+                  <header class="panel-heading"><h2 id="audit-title">{{ admin ? '操作日志' : '我的操作日志' }}</h2><Icon name="clock" :size="19" /></header>
+                  <p v-if="!dashboard.audit.length" class="empty">暂无操作记录</p>
+                  <ol v-else class="activity">
+                    <li v-for="item in dashboard.audit" :key="item.id">
+                      <div><strong>{{ auditLabels[item.action] ?? item.action }}</strong><small>{{ item.actor_email }}<template v-if="item.actor_email !== item.target_email"> → {{ item.target_email }}</template></small></div>
+                      <time :datetime="new Date(item.created_at * 1000).toISOString()">{{ displayTime(item.created_at) }}</time>
+                    </li>
+                  </ol>
+                </section>
+                <section class="panel detail-panel" aria-labelledby="storage-title">
+                  <header class="panel-heading"><h2 id="storage-title">存储与缓存</h2><Icon name="network" :size="19" /></header>
+                  <dl class="system-rows">
+                    <div><dt>持久化</dt><dd>{{ dashboard.database }}</dd></div>
+                    <div><dt>登录限流</dt><dd>{{ dashboard.cache === 'Memory' ? '内存' : dashboard.cache }}</dd></div>
+                  </dl>
+                </section>
+              </div>
+            </template>
+          </template>
+          <template v-else-if="section === 'members' && admin">
+            <header class="page-heading"><div><h1 id="page-title">成员管理</h1><p>管理成员、角色与访问状态。</p></div></header>
+            <Members :viewer="viewer" @failure="failure" />
+          </template>
+          <template v-else>
+            <header class="page-heading"><div><h1 id="page-title">账号安全</h1><p>管理个人资料、密码和会话。</p></div></header>
+            <div class="settings-grid">
+              <section class="panel detail-panel" aria-labelledby="profile-title">
+                <header class="panel-heading"><h2 id="profile-title">个人资料</h2><Icon name="people" :size="19" /></header>
+                <form class="stack-form" @submit.prevent="saveProfile">
+                  <p v-if="profileMessage" class="feedback success" role="status">{{ profileMessage }}</p>
+                  <label class="field">显示名称<input v-model="name" required maxlength="64" /></label>
+                  <label v-if="viewer.username" class="field">登录用户名<input :value="viewer.username" readonly /></label>
+                  <label class="field">{{ viewer.username ? '联系邮箱' : '登录邮箱' }}<input :value="viewer.email" type="email" readonly /></label>
+                  <button class="primary" :disabled="busy">保存资料</button>
+                </form>
+              </section>
+              <section class="panel detail-panel" aria-labelledby="password-title">
+                <header class="panel-heading"><h2 id="password-title">修改密码</h2><Icon name="lock" :size="19" /></header>
+                <p class="section-note">修改后，所有设备需要重新登录。</p>
+                <PasswordForm @changed="passwordChanged" @failure="failure" />
+              </section>
+              <section class="panel detail-panel settings-wide" aria-labelledby="logout-title">
+                <div class="panel-heading"><div><h2 id="logout-title">登录会话</h2><p class="section-note">撤销此账号在所有设备上的登录。</p></div><button class="secondary" :disabled="busy" @click="logout(true)">退出所有设备</button></div>
+              </section>
             </div>
           </template>
-        </template>
-        <template v-else-if="section === 'members' && admin"><header class="page-title"><div class="eyebrow">02 / ORGANIZATION</div><h1>成员管理</h1><p>分配组织账号、管理访问权限和重置成员密码。</p></header><Members :viewer="viewer" @failure="failure" /></template>
-        <template v-else><header class="page-title"><div class="eyebrow">03 / PERSONAL SECURITY</div><h1>账号安全</h1><p>管理个人资料、登录密码和活跃会话。</p></header>
-          <div class="settings-grid">
-            <section class="panel detail-panel"><header class="panel-heading"><h2>个人资料</h2><Icon name="people" /></header><form class="stack-form" @submit.prevent="saveProfile"><p v-if="profileMessage" class="feedback success" role="status">{{ profileMessage }}</p><label class="field">显示名称<input v-model="name" required maxlength="64" /></label><label v-if="viewer.username" class="field">登录用户名<input :value="viewer.username" readonly /></label><label class="field">{{ viewer.username ? '联系邮箱' : '登录邮箱' }}<input :value="viewer.email" type="email" readonly /></label><button class="primary" :disabled="busy">保存资料</button></form></section>
-            <section class="panel detail-panel"><header class="panel-heading"><h2>修改密码</h2><Icon name="lock" /></header><p class="muted-text">修改后，所有设备都会退出，需要重新登录。</p><PasswordForm @changed="passwordChanged" @failure="failure" /></section>
-            <section class="panel detail-panel settings-wide"><header class="panel-heading"><div><h2>退出所有设备</h2><p class="muted-text">如果账号在公共设备上使用过，可以立即撤销所有登录会话。</p></div><button class="secondary" :disabled="busy" @click="logout(true)">退出所有设备</button></header></section>
-          </div>
-        </template>
-      </div>
-      <footer class="console-footer"><span>AIVEXIS / CONTROL PLANE</span><span>身份与访问管理</span></footer>
+        </div>
+      </section>
     </main>
   </div>
 </template>
